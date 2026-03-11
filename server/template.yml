@@ -1,0 +1,254 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Kind Presence Yoga API - GraphQL Server on Lambda
+
+# ============================================================
+# Parameters
+# ============================================================
+Parameters:
+  Environment:
+    Type: String
+    Default: prod
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: Deployment environment
+
+  KindPresenceApp:
+    Type: String
+    Default: yoga-api
+    Description: Application name for tagging
+
+  Project:
+    Type: String
+    Default: kind-presence
+    Description: Project name for tagging
+
+  OwnerName:
+    Type: String
+    Default: klorenzoe
+    Description: Owner name for tagging
+
+  DomainName:
+    Type: String
+    Default: api.kind-presence.com
+    Description: Custom domain name for the API
+
+  # Bedrock
+  BedrockTextModel:
+    Type: String
+    Description: Bedrock text generation model
+
+  # Database
+  NeonSecretArn:
+    Type: String
+    Description: ARN of the Neon database secret in Secrets Manager
+
+# ============================================================
+# Globals
+# ============================================================
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 512
+    Runtime: nodejs20.x
+    Architectures:
+      - arm64
+    Environment:
+      Variables:
+        NODE_ENV: production
+        AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1'
+
+# ============================================================
+# Resources
+# ============================================================
+Resources:
+  # --------------------------------------------------------
+  # Lambda Function
+  # --------------------------------------------------------
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub kind-presence-yoga-api-${Environment}
+      Description: GraphQL API for Kind Presence Yoga App
+      CodeUri: ./
+      Handler: dist/lambda.handler
+      Timeout: 30
+      MemorySize: 1024
+      Environment:
+        Variables:
+          NEON_SECRET_ARN: !Ref NeonSecretArn
+          DOCUMENTS_BUCKET: !ImportValue
+            Fn::Sub: ${Environment}:Resources:DocumentsBucketName
+          COGNITO_USER_POOL_ID: !ImportValue
+            Fn::Sub: ${Environment}:Resources:UserPoolId
+          COGNITO_CLIENT_ID: !ImportValue
+            Fn::Sub: ${Environment}:Resources:UserPoolClientId
+          BEDROCK_TEXT_MODEL: !Ref BedrockTextModel
+          DEV_ENV: 'false'
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            # Secrets Manager access (for database connection string)
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Ref NeonSecretArn
+            # Bedrock access
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+              Resource:
+                # Foundation models (embedding)
+                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/amazon.titan-embed-text-v1
+                # Foundation models (text generation)
+                - !Sub arn:aws:bedrock:*::foundation-model/*
+                # Cross-region inference profiles (us. prefix models)
+                - !Sub arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*
+            # S3 access
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+                - s3:ListBucket
+              Resource:
+                - Fn::Sub:
+                    - arn:aws:s3:::${Bucket}
+                    - Bucket: !ImportValue
+                        Fn::Sub: ${Environment}:Resources:DocumentsBucketName
+                - Fn::Sub:
+                    - arn:aws:s3:::${Bucket}/*
+                    - Bucket: !ImportValue
+                        Fn::Sub: ${Environment}:Resources:DocumentsBucketName
+            # Cognito access
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminDisableUser
+                - cognito-idp:ListUsers
+              Resource:
+                Fn::Sub:
+                  - arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${PoolId}
+                  - PoolId: !ImportValue
+                      Fn::Sub: ${Environment}:Resources:UserPoolId
+      Tags:
+        KindPresenceApp: !Ref KindPresenceApp
+        Project: !Ref Project
+        OwnerName: !Ref OwnerName
+        Environment: !Ref Environment
+      Events:
+        ApiGatewayProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: ANY
+        ApiGatewayRoot:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /
+            Method: ANY
+    Metadata:
+      BuildMethod: makefile
+
+  # --------------------------------------------------------
+  # HTTP API (API Gateway v2)
+  # --------------------------------------------------------
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref Environment
+      Description: !Sub Kind Presence Yoga API - ${Environment}
+      Tags:
+        KindPresenceApp: !Ref KindPresenceApp
+        Project: !Ref Project
+        OwnerName: !Ref OwnerName
+        Environment: !Ref Environment
+      CorsConfiguration:
+        AllowOrigins:
+          - 'https://yoga.kind-presence.com'
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+          - X-Amz-Date
+          - X-Api-Key
+          - X-Amz-Security-Token
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+        MaxAge: 86400
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 100
+        ThrottlingRateLimit: 50
+
+  # --------------------------------------------------------
+  # Custom Domain
+  # --------------------------------------------------------
+  ApiDomainName:
+    Type: AWS::ApiGatewayV2::DomainName
+    Properties:
+      DomainName: !Ref DomainName
+      DomainNameConfigurations:
+        - CertificateArn: !ImportValue
+            Fn::Sub: ${Environment}:Resources:AcmCertificateArn
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+      Tags:
+        KindPresenceApp: !Ref KindPresenceApp
+        Project: !Ref Project
+        OwnerName: !Ref OwnerName
+        Environment: !Ref Environment
+
+  ApiMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    DependsOn:
+      - ApiDomainName
+      - HttpApiStage
+    Properties:
+      ApiId: !Ref HttpApi
+      DomainName: !Ref DomainName
+      Stage: !Ref Environment
+
+  # --------------------------------------------------------
+  # Route53 DNS Record
+  # --------------------------------------------------------
+  DnsRecord:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !ImportValue
+        Fn::Sub: ${Environment}:Resources:HostedZoneId
+      Name: !Ref DomainName
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt ApiDomainName.RegionalDomainName
+        HostedZoneId: !GetAtt ApiDomainName.RegionalHostedZoneId
+
+# ============================================================
+# Outputs
+# ============================================================
+Outputs:
+  ApiEndpoint:
+    Description: API Gateway endpoint URL
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}
+
+  CustomDomainUrl:
+    Description: Custom domain URL
+    Value: !Sub https://${DomainName}
+
+  GraphQLEndpoint:
+    Description: GraphQL endpoint
+    Value: !Sub https://${DomainName}/graphql
+
+  FunctionArn:
+    Description: Lambda function ARN
+    Value: !GetAtt ApiFunction.Arn
+
+  FunctionName:
+    Description: Lambda function name
+    Value: !Ref ApiFunction

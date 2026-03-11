@@ -1,0 +1,80 @@
+# SAM CLI Configuration
+# https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-sam-cli-config.html
+
+version = 0.1
+
+[default.global.parameters]
+stack_name = "kind-presence-yoga-api"
+
+[default.build.parameters]
+cached = true
+parallel = true
+use_container = false
+
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND"
+confirm_changeset = true
+resolve_s3 = true
+
+[default.sync.parameters]
+watch = true
+
+[default.local_start_api.parameters]
+warm_containers = "EAGER"
+
+# ============================================================
+# Production Environment
+# ============================================================
+[prod.global.parameters]
+stack_name = "kind-presence-yoga-api-prod"
+
+[prod.build.parameters]
+cached = true
+parallel = true
+use_container = false
+
+[prod.deploy.parameters]
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND"
+confirm_changeset = true
+resolve_s3 = true
+s3_prefix = "kind-presence-yoga-api-prod"
+region = "us-west-2"
+stack_name = "kind-presence-yoga-api-prod"
+
+# ============================================================
+# Development Environment
+# ============================================================
+[dev.global.parameters]
+stack_name = "kind-presence-yoga-api-dev"
+
+[dev.build.parameters]
+cached = true
+parallel = true
+use_container = false
+
+[dev.deploy.parameters]
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND"
+confirm_changeset = false
+resolve_s3 = true
+s3_prefix = "kind-presence-yoga-api-dev"
+region = "us-west-2"
+stack_name = "kind-presence-yoga-api-dev"
+
+# ============================================================
+# Staging Environment
+# ============================================================
+[staging.global.parameters]
+stack_name = "kind-presence-yoga-api-staging"
+
+[staging.build.parameters]
+cached = true
+parallel = true
+use_container = false
+
+[staging.deploy.parameters]
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND"
+confirm_changeset = true
+resolve_s3 = true
+s3_prefix = "kind-presence-yoga-api-staging"
+region = "us-west-2"
+stack_name = "kind-presence-yoga-api-staging"

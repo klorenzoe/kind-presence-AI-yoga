@@ -1,0 +1,22 @@
+node_modules
+dist
+.env
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# environment folder with secrets
+/environment
+
+# local database
+/local-database
+
+#scripts
+/scripts
+
+# SAM build artifacts
+.aws-sam/
+
+# Parameter files with secrets (keep .example files)
+.params/*.ini
+!.params/*.ini.example

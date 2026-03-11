@@ -1,0 +1,16 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "kind-presence-yoga-frontend"
+resolve_s3 = true
+s3_prefix = "kind-presence-yoga-frontend"
+region = "us-west-2"
+confirm_changeset = true
+
+[prod.deploy.parameters]
+stack_name = "kind-presence-yoga-frontend-prod"
+resolve_s3 = true
+s3_prefix = "kind-presence-yoga-frontend-prod"
+region = "us-west-2"
+confirm_changeset = true
+capabilities = "CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND"

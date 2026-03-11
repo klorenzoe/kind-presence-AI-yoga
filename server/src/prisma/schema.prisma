@@ -1,0 +1,254 @@
+// =========================================================
+// Datasource & Generator
+// =========================================================
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["catalog", "yoga", "users"]
+}
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-arm64-openssl-3.0.x"]
+}
+
+// =========================================================
+// catalog.* SCHEMA
+// =========================================================
+
+model PoseDifficulty {
+  id          String  @id
+  displayName String  @map("display_name")
+  sortOrder   Int     @map("sort_order")
+  color       String?
+  icon        String?
+
+  poses Pose[] @relation("PoseDifficultyToPose")
+
+  @@map("pose_difficulties")
+  @@schema("catalog")
+}
+
+model PoseCategory {
+  id          String  @id
+  displayName String  @map("display_name")
+  sortOrder   Int     @default(0) @map("sort_order")
+  color       String?
+  icon        String?
+
+  poses PoseCategoryPivot[]
+
+  @@map("pose_categories")
+  @@schema("catalog")
+}
+
+model Prop {
+  id          String @id
+  displayName String @map("display_name")
+
+  poses PosePropPivot[]
+
+  @@map("props")
+  @@schema("catalog")
+}
+
+model Contraindication {
+  id          String @id
+  displayName String @map("display_name")
+
+  poses PoseContraindicationPivot[]
+
+  @@map("contraindications")
+  @@schema("catalog")
+}
+
+model Chakra {
+  id           String  @id
+  displayName  String  @map("display_name")
+  sanskritName String? @map("sanskrit_name")
+  sortOrder    Int     @default(0) @map("sort_order")
+  color        String?
+  element      String?
+  seedMantra   String? @map("seed_mantra")
+  location     String?
+  qualities    String?
+  imbalances   String?
+
+  poses PoseChakraPivot[]
+
+  @@map("chakras")
+  @@schema("catalog")
+}
+
+// =========================================================
+// yoga.* SCHEMA
+// =========================================================
+
+model Pose {
+  id            String   @id @default(uuid())
+  difficultyId  String?  @map("difficulty_id")
+  slug          String?  @unique
+  englishName   String?  @map("english_name")
+  spanishName   String?  @map("spanish_name")
+  sanskritName  String?  @map("sanskrit_name")
+  sanskritUtf8  String?  @map("sanskrit_name_utf8")
+  description   String?
+  benefits      String?
+  breathPattern String?  @map("breath_pattern")
+  isInversion   Boolean  @default(false) @map("is_inversion")
+  isBackbend    Boolean  @default(false) @map("is_backbend")
+  isTwist       Boolean  @default(false) @map("is_twist")
+  balanceType   String?  @map("balance_type")
+  plane         String?
+  source        String?
+  status        String   @default("draft")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @default(now()) @map("updated_at")
+
+  // Relaciones
+  difficulty        PoseDifficulty?             @relation("PoseDifficultyToPose", fields: [difficultyId], references: [id])
+  images            PoseImage[]
+  categories        PoseCategoryPivot[]
+  props             PosePropPivot[]
+  contraindications PoseContraindicationPivot[]
+  chakras           PoseChakraPivot[]
+  RoutinePosePivot  RoutinePosePivot[]
+
+  @@map("poses")
+  @@schema("yoga")
+}
+
+model PoseImage {
+  poseId      String  @map("pose_id")
+  idx         Int
+  imageUrl    String  @map("image_url")
+  alt         String?
+  attribution String?
+
+  pose Pose @relation(fields: [poseId], references: [id], onDelete: Cascade)
+
+  @@id([poseId, idx])
+  @@map("pose_images")
+  @@schema("yoga")
+}
+
+model Routine {
+  // DB: yoga.routines
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @map("routine_id") @db.Uuid
+  ownerId     String   @map("owner_id")
+  name        String   @db.Text
+  description String?  @db.Text
+  cardColor   String?  @map("card_color") @db.Text
+  tags        String[] @db.Text
+  level       String?  @db.Text
+  emojis       String?  @db.Text
+  status      String   @default("enabled") @db.Text
+  isPublic    Boolean  @default(false) @map("is_public")
+
+  // pgvector y FTS (no native support on Prisma)
+  embedding Unsupported("vector(1536)")?
+  ts        Unsupported("tsvector")?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  // Relations
+  poses RoutinePosePivot[]
+
+  @@map("routines")
+  @@schema("yoga")
+}
+
+// =========================================================
+// N:M pivot tables
+// =========================================================
+
+model PoseCategoryPivot {
+  poseId     String @map("pose_id")
+  categoryId String @map("category_id")
+
+  pose     Pose         @relation(fields: [poseId], references: [id], onDelete: Cascade)
+  category PoseCategory @relation(fields: [categoryId], references: [id], onUpdate: Cascade)
+
+  @@id([poseId, categoryId])
+  @@map("pose_categories")
+  @@schema("yoga")
+}
+
+model PosePropPivot {
+  poseId String  @map("pose_id")
+  propId String  @map("prop_id")
+  note   String?
+
+  pose Pose @relation(fields: [poseId], references: [id], onDelete: Cascade)
+  prop Prop @relation(fields: [propId], references: [id], onUpdate: Cascade)
+
+  @@id([poseId, propId])
+  @@map("pose_props")
+  @@schema("yoga")
+}
+
+model PoseContraindicationPivot {
+  poseId             String @map("pose_id")
+  contraindicationId String @map("contraindication_id")
+
+  pose             Pose             @relation(fields: [poseId], references: [id], onDelete: Cascade)
+  contraindication Contraindication @relation(fields: [contraindicationId], references: [id], onUpdate: Cascade)
+
+  @@id([poseId, contraindicationId])
+  @@map("pose_contraindications")
+  @@schema("yoga")
+}
+
+model PoseChakraPivot {
+  poseId   String @map("pose_id")
+  chakraId String @map("chakra_id")
+
+  pose   Pose   @relation(fields: [poseId], references: [id], onDelete: Cascade)
+  chakra Chakra @relation(fields: [chakraId], references: [id], onUpdate: Cascade)
+
+  @@id([poseId, chakraId])
+  @@map("pose_chakras")
+  @@schema("yoga")
+}
+
+model RoutinePosePivot {
+  // DB: yoga.routine_poses
+  routinePoseId BigInt  @id @default(autoincrement()) @map("routine_pose_id") @db.BigInt
+  routineId     String  @map("routine_id") @db.Uuid
+  poseId        String  @map("pose_id") @db.Uuid
+  position      Int
+  timeSeconds   Int?    @map("time_seconds")
+  notes         String? @db.Text
+
+  // pgvector + FTS
+  notesEmbedding Unsupported("vector(1536)")?
+  notesTs        Unsupported("tsvector")?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  // Relations
+  routine Routine @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  pose    Pose    @relation(fields: [poseId], references: [id])
+
+  @@unique([routineId, position])
+  @@index([routineId, position], map: "routine_poses_by_routine")
+  @@map("routine_poses")
+  @@schema("yoga")
+}
+
+// =========================================================
+// users.* SCHEMA
+// =========================================================
+
+model UserNickname {
+  id        String   @id @default(uuid()) @db.Uuid
+  cognitoId String   @unique @map("cognito_id") // Cognito sub (user ID)
+  nickname  String   @unique // Unique nickname
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("user_nicknames")
+  @@schema("users")
+}
