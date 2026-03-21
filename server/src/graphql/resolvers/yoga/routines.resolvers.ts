@@ -8,6 +8,7 @@ import { mapPose } from '../../mappers/yoga.mappers'
 import { getContentModerationService } from '../../../services/content-moderation.services'
 import { getCognitoService } from '../../../services/cognito.services'
 import { requireAuth } from '../../../utils/auth.guard'
+import { getNotificationService } from '../../../services/notification.services'
 
 export const routinesResolvers = {
   Query: {
@@ -307,6 +308,11 @@ export const routinesResolvers = {
       if (!routine) {
         throw new Error('Error on create Routine')
       }
+
+      // Fire-and-forget notification (non-blocking)
+      getNotificationService()
+        .notifyNewRoutine(routine.name)
+        .catch(() => {})
 
       return mapRoutine(routine)
     },

@@ -36,6 +36,7 @@
     "@aws-sdk/client-cognito-identity-provider": "^3.981.0",
     "@aws-sdk/client-s3": "^3.975.0",
     "@aws-sdk/client-secrets-manager": "^3.1004.0",
+    "@aws-sdk/client-ses": "^3.1014.0",
     "@aws-sdk/s3-request-presigner": "^3.975.0",
     "@prisma/client": "^6.16.3",
     "apollo-datasource": "^3.3.2",

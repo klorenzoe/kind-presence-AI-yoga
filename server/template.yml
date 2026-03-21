@@ -45,6 +45,32 @@ Parameters:
     Type: String
     Description: ARN of the Neon database secret in Secrets Manager
 
+  # Email Notifications
+  NotificationSenderEmail:
+    Type: String
+    Description: Verified SES sender email address
+
+  NotificationEmails:
+    Type: String
+    Description:
+      Comma-separated list of recipient email addresses for notifications
+
+  NotifyOnNewRegistration:
+    Type: String
+    Default: 'true'
+    AllowedValues:
+      - 'true'
+      - 'false'
+    Description: Send email when a new user registers
+
+  NotifyOnNewRoutine:
+    Type: String
+    Default: 'true'
+    AllowedValues:
+      - 'true'
+      - 'false'
+    Description: Send email when a new routine is created
+
 # ============================================================
 # Globals
 # ============================================================
@@ -87,6 +113,10 @@ Resources:
             Fn::Sub: ${Environment}:Resources:UserPoolClientId
           BEDROCK_TEXT_MODEL: !Ref BedrockTextModel
           DEV_ENV: 'false'
+          NOTIFICATION_SENDER_EMAIL: !Ref NotificationSenderEmail
+          NOTIFICATION_EMAILS: !Ref NotificationEmails
+          NOTIFY_ON_NEW_REGISTRATION: !Ref NotifyOnNewRegistration
+          NOTIFY_ON_NEW_ROUTINE: !Ref NotifyOnNewRoutine
       Policies:
         - Version: '2012-10-17'
           Statement:
@@ -133,6 +163,12 @@ Resources:
                   - arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${PoolId}
                   - PoolId: !ImportValue
                       Fn::Sub: ${Environment}:Resources:UserPoolId
+            # SES access (email notifications)
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
       Tags:
         KindPresenceApp: !Ref KindPresenceApp
         Project: !Ref Project

@@ -1,6 +1,7 @@
 import { Resolvers } from '../../types'
 import { DataSourceContext } from '../../context'
 import { requireAuth } from '../../../utils/auth.guard'
+import { getNotificationService } from '../../../services/notification.services'
 
 export const userResolvers: Resolvers = {
   Query: {
@@ -86,6 +87,11 @@ export const userResolvers: Resolvers = {
           nickname: normalizedNickname
         }
       })
+
+      // Fire-and-forget notification (non-blocking)
+      getNotificationService()
+        .notifyNewRegistration(normalizedNickname)
+        .catch(() => {})
 
       return true
     }
